@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Tráfego - AmbidextriaCore</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;600;700;800&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --lime: #c0ff00;
+      --lime-dim: rgba(192, 255, 0, 0.15);
+      --lime-glow: rgba(192, 255, 0, 0.08);
+      --lime-soft: rgba(192, 255, 0, 0.6);
+      --bg: #000000;
+      --dark: #060608;
+      --darker: #020203;
+      --card: #0c0c10;
+      --card-hover: #12121a;
+      --text: #eaeaea;
+      --text-muted: #5a5a6e;
+      --border: #1a1a2e;
+      --border-glow: rgba(192, 255, 0, 0.15);
+      --red: #ff3366;
+      --yellow: #ffcc00;
+      --green: #00ff88;
+      --blue: #00aaff;
+      --cyan: #00ffff;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(192,255,0,0.03) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(0,170,255,0.02) 0%, transparent 50%);
+      min-height: 100vh;
+    }
+
+    /* Scanline overlay */
+    body::after {
+      content: '';
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+      pointer-events: none; z-index: 9999;
+    }
+
+    /* ===== HEADER ===== */
+    .header {
+      background: rgba(6, 6, 10, 0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.5), 0 1px 0 var(--border-glow);
+    }
+
+    .header-left { display: flex; align-items: center; gap: 0.75rem; }
+
+    .logo {
+      width: 40px; height: 40px;
+      background: var(--lime);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; color: #000;
+      border-radius: 6px; font-size: 22px;
+      font-family: 'Orbitron', monospace;
+      box-shadow: 0 0 20px rgba(192,255,0,0.4), 0 0 60px rgba(192,255,0,0.15);
+      animation: logo-pulse 3s ease-in-out infinite;
+    }
+    @keyframes logo-pulse {
+      0%,100% { box-shadow: 0 0 20px rgba(192,255,0,0.4), 0 0 60px rgba(192,255,0,0.15); }
+      50% { box-shadow: 0 0 25px rgba(192,255,0,0.6), 0 0 80px rgba(192,255,0,0.2); }
+    }
+
+    .header-title { font-size: 20px; font-weight: 800; letter-spacing: 1px; font-family: 'Orbitron', monospace; color: var(--lime); text-shadow: 0 0 20px rgba(192,255,0,0.3); }
+    .header-subtitle { font-size: 10px; color: var(--text-muted); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+
+    .header-right { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+    .header-controls {
+      display: flex; align-items: center;
+      background: rgba(12,12,18,0.9); border: 1px solid var(--border);
+      border-radius: 8px; overflow: hidden;
+      box-shadow: 0 0 15px rgba(192,255,0,0.05), inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+    .header-controls:hover { border-color: var(--border-glow); }
+
+    .refresh-btn {
+      background: none; border: none; border-left: 1px solid var(--border);
+      color: var(--text-muted); padding: 0.6rem 0.75rem;
+      cursor: pointer; font-size: 14px;
+      transition: all 0.3s; display: flex; align-items: center; justify-content: center;
+    }
+    .refresh-btn:hover { color: var(--lime); background: rgba(192,255,0,0.08); box-shadow: inset 0 0 20px rgba(192,255,0,0.05); }
+    .refresh-btn.loading svg { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .update-info {
+      font-size: 11px; color: var(--text-muted);
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.45rem 0.85rem;
+      background: rgba(12,12,18,0.9); border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: 'Orbitron', monospace; font-size: 9px; letter-spacing: 0.5px;
+    }
+    .status-dot {
+      width: 7px; height: 7px; background: var(--lime); border-radius: 50%;
+      box-shadow: 0 0 8px rgba(192,255,0,0.7), 0 0 20px rgba(192,255,0,0.3);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot { 0%,100% { opacity: 1; box-shadow: 0 0 8px rgba(192,255,0,0.7), 0 0 20px rgba(192,255,0,0.3); } 50% { opacity: 0.5; box-shadow: 0 0 4px rgba(192,255,0,0.3); } }
+
+    /* ===== DATE PICKER ===== */
+    .date-picker-wrap { position: relative; }
+    .date-picker-btn {
+      background: none; border: none;
+      color: var(--text); padding: 0.5rem 0.85rem;
+      cursor: pointer; font-size: 12px;
+      transition: all 0.2s; white-space: nowrap;
+      display: flex; align-items: center; gap: 0.5rem;
+      font-family: 'Orbitron', monospace; letter-spacing: 0.3px;
+    }
+    .date-picker-btn:hover { color: var(--lime); text-shadow: 0 0 10px rgba(192,255,0,0.3); }
+    .date-picker-btn svg { color: var(--lime); flex-shrink: 0; filter: drop-shadow(0 0 4px rgba(192,255,0,0.4)); }
+    .date-picker-dropdown {
+      display: none; position: absolute; top: calc(100% + 6px); right: 0;
+      background: rgba(8,8,14,0.98); border: 1px solid var(--border);
+      border-radius: 10px; z-index: 1000;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.9), 0 0 30px rgba(192,255,0,0.05); flex-direction: row;
+      backdrop-filter: blur(20px);
+    }
+    .date-picker-dropdown.open { display: flex; }
+    .dp-presets { border-right: 1px solid var(--border); padding: 0.5rem 0; min-width: 155px; }
+    .dp-preset {
+      display: block; width: 100%; text-align: left;
+      background: none; border: none; color: var(--text-muted);
+      padding: 0.55rem 1rem; font-size: 11px; cursor: pointer; transition: all 0.15s;
+      font-family: 'Inter', sans-serif;
+    }
+    .dp-preset:hover { background: rgba(192,255,0,0.05); color: var(--text); }
+    .dp-preset.active { color: var(--lime); background: rgba(192,255,0,0.1); border-left: 2px solid var(--lime); }
+    .dp-calendars { display: flex; }
+    .dp-cal { padding: 1rem; min-width: 250px; }
+    .dp-cal + .dp-cal { border-left: 1px solid var(--border); }
+    .dp-cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .dp-cal-title { font-size: 13px; font-weight: 600; text-transform: capitalize; }
+    .dp-nav { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; padding: 0.2rem 0.4rem; border-radius: 4px; }
+    .dp-nav:hover { color: var(--lime); background: rgba(192,255,0,0.08); }
+    .dp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin-bottom: 0.2rem; }
+    .dp-weekday { font-size: 10px; color: var(--text-muted); padding: 0.2rem; font-weight: 600; }
+    .dp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+    .dp-day { background: none; border: none; color: var(--text); font-size: 12px; padding: 0.35rem; cursor: pointer; border-radius: 4px; text-align: center; transition: all 0.1s; }
+    .dp-day:hover { background: rgba(192,255,0,0.1); color: var(--lime); }
+    .dp-day.other-month { color: #2a2a3a; }
+    .dp-day.in-range { background: var(--lime-dim); border-radius: 0; }
+    .dp-day.range-start { background: var(--lime); color: #000; font-weight: 700; border-radius: 4px 0 0 4px; box-shadow: 0 0 10px rgba(192,255,0,0.3); }
+    .dp-day.range-end { background: var(--lime); color: #000; font-weight: 700; border-radius: 0 4px 4px 0; box-shadow: 0 0 10px rgba(192,255,0,0.3); }
+    .dp-day.range-start.range-end { border-radius: 4px; }
+    .dp-day.today { outline: 1px solid var(--lime); outline-offset: -1px; box-shadow: 0 0 8px rgba(192,255,0,0.2); }
+    .dp-footer { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.6rem 1rem; border-top: 1px solid var(--border); }
+    .dp-footer-btn { padding: 0.4rem 1rem; border-radius: 4px; font-size: 12px; cursor: pointer; border: 1px solid var(--border); }
+    .dp-cancel { background: none; color: var(--text-muted); }
+    .dp-cancel:hover { color: var(--text); }
+    .dp-apply { background: var(--lime); color: #000; border-color: var(--lime); font-weight: 700; box-shadow: 0 0 15px rgba(192,255,0,0.3); }
+
+    /* ===== CONTAINER ===== */
+    .container { max-width: 1440px; margin: 0 auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+    /* ===== SECTION CARD ===== */
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.02);
+    }
+    .section::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--lime), transparent);
+      opacity: 0.4;
+    }
+
+    .section-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.25rem;
+    }
+    .section-title {
+      font-size: 12px; font-weight: 700; color: var(--lime);
+      text-transform: uppercase; letter-spacing: 2px;
+      font-family: 'Orbitron', monospace;
+      text-shadow: 0 0 15px rgba(192,255,0,0.3);
+    }
+
+    /* ===== HERO KPIs ===== */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, var(--card) 0%, rgba(12,12,18,0.8) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+    .hero-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--lime), transparent);
+    }
+    .hero-card::after {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(192,255,0,0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .hero-card:hover {
+      border-color: rgba(192,255,0,0.4);
+      box-shadow: 0 0 40px rgba(192,255,0,0.1), 0 0 80px rgba(192,255,0,0.05), inset 0 0 30px rgba(192,255,0,0.03);
+      transform: translateY(-2px);
+    }
+
+    .hero-label {
+      font-size: 10px; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 2px;
+      margin-bottom: 0.75rem; font-weight: 700;
+      font-family: 'Orbitron', monospace;
+    }
+
+    .hero-value {
+      font-size: 36px; font-weight: 900;
+      color: var(--lime);
+      letter-spacing: -1px;
+      line-height: 1.1;
+      font-family: 'Orbitron', monospace;
+      text-shadow: 0 0 30px rgba(192,255,0,0.4), 0 0 60px rgba(192,255,0,0.15);
+    }
+
+    .hero-sub {
+      font-size: 10px; color: var(--text-muted);
+      margin-top: 0.6rem;
+      letter-spacing: 0.5px;
+    }
+
+    /* ===== VISUAL FUNNEL ===== */
+    .funnel-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      padding: 1.5rem 0;
+    }
+
+    .funnel-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.2rem 2rem;
+      text-align: center;
+      transition: all 0.3s;
+      clip-path: polygon(3% 0%, 97% 0%, 100% 100%, 0% 100%);
+    }
+
+    .funnel-bar:hover { filter: brightness(1.3); transform: scale(1.01); }
+
+    .funnel-bar-1 { background: linear-gradient(180deg, rgba(192,255,0,0.12), rgba(192,255,0,0.20)); width: 100%; }
+    .funnel-bar-2 { background: linear-gradient(180deg, rgba(192,255,0,0.18), rgba(192,255,0,0.28)); width: 80%; }
+    .funnel-bar-3 { background: linear-gradient(180deg, rgba(192,255,0,0.25), rgba(192,255,0,0.38)); width: 60%; }
+    .funnel-bar-4 {
+      background: linear-gradient(180deg, rgba(192,255,0,0.40), rgba(192,255,0,0.55)); width: 42%;
+      border-radius: 0 0 8px 8px;
+      box-shadow: 0 0 30px rgba(192,255,0,0.2), 0 0 60px rgba(192,255,0,0.08);
+    }
+
+    .funnel-bar-content {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .funnel-bar-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; font-family: 'Orbitron', monospace; }
+    .funnel-bar-value { font-size: 24px; font-weight: 900; color: #fff; font-family: 'Orbitron', monospace; text-shadow: 0 0 10px rgba(255,255,255,0.2); }
+    .funnel-bar-4 .funnel-bar-value { color: var(--lime); font-size: 30px; text-shadow: 0 0 20px rgba(192,255,0,0.5), 0 0 40px rgba(192,255,0,0.2); }
+
+    .funnel-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0;
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-family: 'Orbitron', monospace;
+    }
+
+    .funnel-rate {
+      background: rgba(192,255,0,0.08);
+      border: 1px solid rgba(192,255,0,0.25);
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--lime);
+      font-family: 'Orbitron', monospace;
+      text-shadow: 0 0 8px rgba(192,255,0,0.3);
+    }
+
+    .funnel-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .funnel-metric-card {
+      text-align: center;
+      padding: 1rem 0.75rem;
+      background: rgba(6,6,10,0.8);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      transition: all 0.3s;
+      position: relative;
+    }
+
+    .funnel-metric-card:hover { border-color: rgba(192,255,0,0.3); box-shadow: 0 0 20px rgba(192,255,0,0.05); }
+    .fm-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.4rem; font-family: 'Orbitron', monospace; }
+    .fm-value { font-size: 18px; font-weight: 800; color: var(--lime); font-family: 'Orbitron', monospace; text-shadow: 0 0 10px rgba(192,255,0,0.25); }
+
+    /* ===== CHART ===== */
+    .chart-container { position: relative; height: 350px; }
+
+    /* ===== CREATIVES TABLE ===== */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead { border-bottom: 2px solid rgba(192,255,0,0.2); }
+    th {
+      text-align: left; padding: 0.75rem 1rem;
+      font-weight: 700; color: var(--text-muted);
+      font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px;
+      font-family: 'Orbitron', monospace;
+    }
+    th.sort-th { cursor: pointer; user-select: none; }
+    th.sort-th:hover { color: var(--text); }
+    th.sort-th.active { color: var(--lime); text-shadow: 0 0 8px rgba(192,255,0,0.3); }
+    .sort-indicator { margin-left: 0.25rem; font-size: 9px; color: var(--text-muted); }
+    th.sort-th.active .sort-indicator { color: var(--lime); }
+    td { padding: 0.75rem 1rem; border-bottom: 1px solid rgba(26,26,46,0.5); }
+    tbody tr { transition: all 0.2s; }
+    tbody tr:hover { background: rgba(192,255,0,0.03); }
+    .creative-name { font-weight: 600; color: var(--text); max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .creative-link { color: var(--lime); text-decoration: none; font-size: 11px; text-shadow: 0 0 5px rgba(192,255,0,0.2); }
+    .creative-link:hover { text-decoration: underline; text-shadow: 0 0 10px rgba(192,255,0,0.4); }
+    .val-good { color: var(--green); text-shadow: 0 0 8px rgba(0,255,136,0.2); }
+    .val-warn { color: var(--yellow); text-shadow: 0 0 8px rgba(255,204,0,0.2); }
+    .val-bad { color: var(--red); text-shadow: 0 0 8px rgba(255,51,102,0.2); }
+
+    /* ===== ERROR ===== */
+    .error {
+      background: rgba(255,51,102,0.06); border: 1px solid rgba(255,51,102,0.2);
+      color: var(--red); padding: 0.75rem 1rem; border-radius: 8px; font-size: 13px;
+      box-shadow: 0 0 15px rgba(255,51,102,0.05);
+    }
+
+    /* ===== LOADING ===== */
+    .loading { display: flex; align-items: center; justify-content: center; padding: 3rem; color: var(--text-muted); gap: 0.75rem; }
+    .spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--lime); border-radius: 50%; animation: spin 0.8s linear infinite; box-shadow: 0 0 10px rgba(192,255,0,0.2); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 1024px) {
+      .hero-grid { grid-template-columns: repeat(2, 1fr); }
+      .funnel-metrics { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 768px) {
+      .header { flex-direction: column; align-items: flex-start; padding: 1rem; }
+      .container { padding: 1rem; }
+      .hero-grid { grid-template-columns: 1fr; }
+      .funnel-bar { padding: 0.75rem 1rem; }
+      .funnel-bar-value { font-size: 18px; }
+      .hero-value { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== TELA DE SENHA ===== -->
+<div id="loginScreen" style="
+    position: fixed; inset: 0; z-index: 99999;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    background-image: radial-gradient(ellipse at 50% 50%, rgba(192,255,0,0.04) 0%, transparent 60%);
+">
+    <div style="
+        background: #0c0c10; border: 1px solid #1a1a2e; border-radius: 16px;
+        padding: 48px 40px; max-width: 400px; width: 90%; text-align: center;
+        box-shadow: 0 0 60px rgba(192,255,0,0.08), 0 20px 60px rgba(0,0,0,0.5);
+        position: relative; overflow: hidden;
+    ">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#c0ff00,transparent);"></div>
+        <div style="
+            width: 56px; height: 56px; background: #c0ff00; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 26px; color: #000; margin: 0 auto 20px;
+            font-family: 'Orbitron', monospace;
+            box-shadow: 0 0 30px rgba(192,255,0,0.4), 0 0 60px rgba(192,255,0,0.15);
+        ">Z</div>
+        <h2 style="font-family: 'Orbitron', monospace; color: #c0ff00; font-size: 18px; margin-bottom: 6px; letter-spacing: 2px; text-shadow: 0 0 20px rgba(192,255,0,0.3);">AMBIDESTRIA CORE</h2>
+        <p style="font-family: 'Inter', sans-serif; color: #5a5a6e; font-size: 12px; margin-bottom: 28px; letter-spacing: 1px;">Digite a senha para acessar</p>
+        <input id="passInput" type="password" placeholder="Senha" autocomplete="off" style="
+            width: 100%; padding: 14px 16px; border-radius: 10px;
+            border: 1px solid #1a1a2e; background: #060608; color: #eaeaea;
+            font-family: 'Inter', sans-serif; font-size: 15px; outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        " onfocus="this.style.borderColor='#c0ff00';this.style.boxShadow='0 0 15px rgba(192,255,0,0.15)'" onblur="this.style.borderColor='#1a1a2e';this.style.boxShadow='none'">
+        <div id="passError" style="
+            color: #ff3366; font-family: 'Inter', sans-serif; font-size: 12px;
+            margin-top: 8px; display: none;
+        ">Senha incorreta</div>
+        <button onclick="checkPass()" style="
+            width: 100%; padding: 14px; border-radius: 10px; border: none;
+            background: #c0ff00; color: #000; font-family: 'Orbitron', monospace;
+            font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 16px;
+            transition: all 0.3s; letter-spacing: 1px;
+            box-shadow: 0 0 20px rgba(192,255,0,0.25);
+        " onmouseover="this.style.boxShadow='0 0 30px rgba(192,255,0,0.4)'" onmouseout="this.style.boxShadow='0 0 20px rgba(192,255,0,0.25)'">ENTRAR</button>
+    </div>
+</div>
+<script>
+    const PASS_HASH = '4f25ef8721a434d48eede01d5341cdccde05f4c1c3d0e241b91f8a75ee717e4e';
+    async function sha256(text) {
+        const data = new TextEncoder().encode(text);
+        const hash = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    async function checkPass() {
+        const input = document.getElementById('passInput').value;
+        const hash = await sha256(input);
+        if (hash === PASS_HASH) {
+            document.getElementById('loginScreen').style.display = 'none';
+            sessionStorage.setItem('ambidestria_auth', hash);
+        } else {
+            document.getElementById('passError').style.display = 'block';
+            document.getElementById('passInput').style.borderColor = '#ff3366';
+        }
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Enter' && document.getElementById('loginScreen').style.display !== 'none') checkPass(); });
+    if (sessionStorage.getItem('ambidestria_auth') === PASS_HASH) {
+        document.getElementById('loginScreen').style.display = 'none';
+    }
+</script>
+
+<!-- ===== HEADER ===== -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">Z</div>
+    <div>
+      <div class="header-title">Ambidestria CORE</div>
+      <div class="header-subtitle">Dashboard de Tráfego Pago</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-controls">
+    <div class="date-picker-wrap" id="datePickerWrap">
+      <button class="date-picker-btn" id="datePickerBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Últimos 7 dias</span></button>
+      <div class="date-picker-dropdown" id="datePickerDropdown">
+        <div class="dp-presets">
+          <button class="dp-preset active" data-preset="7">Últimos 7 dias</button>
+          <button class="dp-preset" data-preset="14">Últimos 14 dias</button>
+          <button class="dp-preset" data-preset="30">Últimos 30 dias</button>
+          <button class="dp-preset" data-preset="90">Últimos 90 dias</button>
+          <button class="dp-preset" data-preset="this_month">Este mês</button>
+          <button class="dp-preset" data-preset="last_month">Mês passado</button>
+          <button class="dp-preset" data-preset="custom">Personalizado</button>
+        </div>
+        <div>
+          <div class="dp-calendars">
+            <div class="dp-cal" id="calLeft"></div>
+            <div class="dp-cal" id="calRight"></div>
+          </div>
+          <div class="dp-footer">
+            <button class="dp-footer-btn dp-cancel" id="dpCancel">Cancelar</button>
+            <button class="dp-footer-btn dp-apply" id="dpApply">Aplicar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" title="Atualizar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+    </div>
+    <div class="update-info">
+      <span class="status-dot"></span>
+      <span id="updateTime">Carregando...</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN ===== -->
+<div class="container">
+  <div id="errorAlert" class="error" style="display: none;"></div>
+
+  <!-- HERO KPIs -->
+  <div class="hero-grid">
+    <div class="hero-card">
+      <div class="hero-label">Leads</div>
+      <div class="hero-value" id="metricResults">-</div>
+      <div class="hero-sub">Conversões Lead_AmbidestriaCORE</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Custo por Lead</div>
+      <div class="hero-value" id="metricCPL">-</div>
+      <div class="hero-sub">Investimento / Leads</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Investimento</div>
+      <div class="hero-value" id="metricSpend">-</div>
+      <div class="hero-sub" id="metricSpendSub">Total gasto no período</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">CTR (Link)</div>
+      <div class="hero-value" id="metricCTR">-</div>
+      <div class="hero-sub">Saúde dos criativos</div>
+    </div>
+  </div>
+
+  <!-- FUNIL VISUAL -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">Funil de Conversão</span>
+    </div>
+
+    <div class="funnel-visual">
+      <div class="funnel-bar funnel-bar-1">
+        <div class="funnel-bar-content">
+          <span class="funnel-bar-label">Impressões</span>
+          <span class="funnel-bar-value" id="funnelImpressions">-</span>
+        </div>
+      </div>
+
+      <div class="funnel-connector">
+        ↓ CTR <span class="funnel-rate" id="funnelCTR">-</span>
+      </div>
+
+      <div class="funnel-bar funnel-bar-2">
+        <div class="funnel-bar-content">
+          <span class="funnel-bar-label">Cliques no Link</span>
+          <span class="funnel-bar-value" id="funnelClicks">-</span>
+        </div>
+      </div>
+
+      <div class="funnel-connector">
+        ↓ Tx Carregamento <span class="funnel-rate" id="funnelLoadRate">-</span>
+      </div>
+
+      <div class="funnel-bar funnel-bar-3">
+        <div class="funnel-bar-content">
+          <span class="funnel-bar-label">Visualiz. Página</span>
+          <span class="funnel-bar-value" id="funnelPageViews">-</span>
+        </div>
+      </div>
+
+      <div class="funnel-connector">
+        ↓ Conversão LP <span class="funnel-rate" id="funnelConversion">-</span>
+      </div>
+
+      <div class="funnel-bar funnel-bar-4">
+        <div class="funnel-bar-content">
+          <span class="funnel-bar-label">Leads</span>
+          <span class="funnel-bar-value" id="funnelResults">-</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Métricas auxiliares do funil -->
+    <div class="funnel-metrics">
+      <div class="funnel-metric-card">
+        <div class="fm-label">Alcance</div>
+        <div class="fm-value" id="funnelReach">-</div>
+      </div>
+      <div class="funnel-metric-card">
+        <div class="fm-label">Frequência</div>
+        <div class="fm-value" id="funnelFrequency">-</div>
+      </div>
+      <div class="funnel-metric-card">
+        <div class="fm-label">CPM</div>
+        <div class="fm-value" id="funnelCPM">-</div>
+      </div>
+      <div class="funnel-metric-card">
+        <div class="fm-label">CPC</div>
+        <div class="fm-value" id="funnelCPC">-</div>
+      </div>
+      <div class="funnel-metric-card">
+        <div class="fm-label">Custo/Lead</div>
+        <div class="fm-value" id="funnelCostPerLead">-</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRÁFICO TENDÊNCIA -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">Tendência Diária</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="dailyChart"></canvas>
+    </div>
+  </div>
+
+  <!-- TABELA DE CRIATIVOS -->
+  <div class="section" style="padding: 1.5rem 0;">
+    <div class="section-header" style="padding: 0 1.5rem;">
+      <span class="section-title" id="creativesSectionTitle">Performance por Criativo</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table>
+        <thead id="creativesHead">
+          <tr>
+            <th style="padding-left: 1.5rem;">Criativo</th>
+            <th class="sort-th" data-sort="results">Resultado <span class="sort-indicator">↕</span></th>
+            <th class="sort-th active" data-sort="spend">Valor gasto <span class="sort-indicator">↓</span></th>
+            <th class="sort-th" data-sort="costPerResult">Custo por resultado <span class="sort-indicator">↕</span></th>
+            <th class="sort-th" data-sort="clicks">Cliques <span class="sort-indicator">↕</span></th>
+            <th class="sort-th" data-sort="pageViews">Visualização de pag <span class="sort-indicator">↕</span></th>
+            <th class="sort-th" data-sort="ctr">CTR <span class="sort-indicator">↕</span></th>
+            <th>Link</th>
+          </tr>
+        </thead>
+        <tbody id="creativesBody">
+          <tr><td colspan="8"><div class="loading"><div class="spinner"></div><span>Carregando...</span></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ========== CONFIG ==========
+  const ACCESS_TOKEN = 'EAAR42lPpWukBQ1nSyRwSHYSmglmisel6lN8SFbWt9WUhUDRxOV3ybHGElZCOkDfQLmbw9MZCl1g02YU0fJKcwBuMnuZA4rgLy0hL5IR9oRbkMZBVKfVdWig2HfuMLAPsBeBFRGoHV3tXgyiu8g6OMawa2feT5yG7UGnOMm3LCpHuMV6AMZA8UZA3lXzxqwDjP47gZDZDy';
+  const ACCOUNT_ID = 'act_577335133309883';
+  const LEAD_EVENT = 'offsite_conversion.custom.896368269811553';
+  const API_BASE = 'https://graph.facebook.com/v20.0';
+  const REFRESH_INTERVAL = 5 * 60 * 1000;
+  const CREATIVES_LOOKBACK_DAYS = 90;
+
+  // ========== STATE ==========
+  let dailyChart = null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+  let dpStartDate = new Date(yesterday); dpStartDate.setDate(dpStartDate.getDate() - 6);
+  let dpEndDate = new Date(yesterday);
+  let dpTempStart = null, dpTempEnd = null;
+  let dpLeftMonth = new Date(dpStartDate.getFullYear(), dpStartDate.getMonth(), 1);
+  let dpRightMonth = new Date(dpLeftMonth); dpRightMonth.setMonth(dpRightMonth.getMonth() + 1);
+  let creativesCache = [];
+  let creativesLatestDate = null;
+  let creativesSort = { key: 'spend', dir: 'desc' };
+
+  // ========== DATE HELPERS ==========
+  function toDateStr(d) { return d.toISOString().split('T')[0]; }
+  function getDateRange() { return { since: toDateStr(dpStartDate), until: toDateStr(dpEndDate) }; }
+
+  function presetToRange(preset) {
+    const end = new Date(yesterday), start = new Date(yesterday);
+    if (preset === 'this_month') { start.setDate(1); end.setTime(today.getTime()); }
+    else if (preset === 'last_month') { start.setDate(1); start.setMonth(start.getMonth()-1); end.setDate(0); }
+    else { start.setDate(start.getDate() - (parseInt(preset) - 1)); }
+    return { start, end };
+  }
+
+  function formatDateBR(d) { return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }); }
+  function updateBtnLabel() { const btn = document.getElementById('datePickerBtn'); const span = btn.querySelector('span'); if (span) span.textContent = `${formatDateBR(dpStartDate)} — ${formatDateBR(dpEndDate)}`; else btn.textContent = `${formatDateBR(dpStartDate)} — ${formatDateBR(dpEndDate)}`; }
+
+  // ========== CALENDAR ==========
+  const WEEKDAYS = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  function sameDay(a,b) { return a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate(); }
+
+  function renderCalendar(cid, monthDate) {
+    const c = document.getElementById(cid);
+    const y = monthDate.getFullYear(), m = monthDate.getMonth();
+    const ss = dpTempStart||dpStartDate, se = dpTempEnd||dpEndDate;
+    let h = `<div class="dp-cal-header">`;
+    h += cid==='calLeft' ? `<button class="dp-nav" id="dpPrev">‹</button>` : `<span></span>`;
+    h += `<span class="dp-cal-title">${MONTHS[m]} ${y}</span>`;
+    h += cid==='calRight' ? `<button class="dp-nav" id="dpNext">›</button>` : `<span></span>`;
+    h += `</div><div class="dp-weekdays">`;
+    WEEKDAYS.forEach(w => h += `<span class="dp-weekday">${w}</span>`);
+    h += `</div><div class="dp-days">`;
+    let sp = new Date(y,m,1).getDay()-1; if(sp<0) sp=6;
+    const dim = new Date(y,m+1,0).getDate(), pmd = new Date(y,m,0).getDate();
+    for(let i=sp-1;i>=0;i--) { const d=new Date(y,m-1,pmd-i); h+=dayBtn(d,true,ss,se); }
+    for(let i=1;i<=dim;i++) { const d=new Date(y,m,i); h+=dayBtn(d,false,ss,se); }
+    const rem=(7-((sp+dim)%7))%7;
+    for(let i=1;i<=rem;i++) { const d=new Date(y,m+1,i); h+=dayBtn(d,true,ss,se); }
+    h += `</div>`; c.innerHTML = h;
+  }
+
+  function dayBtn(d,om,ss,se) {
+    let c='dp-day'; if(om) c+=' other-month'; if(sameDay(d,today)) c+=' today';
+    if(ss&&se) { if(sameDay(d,ss)) c+=' range-start'; if(sameDay(d,se)) c+=' range-end'; if(d>=ss&&d<=se) c+=' in-range'; }
+    else if(ss&&sameDay(d,ss)) c+=' range-start range-end';
+    return `<button class="${c}" data-date="${toDateStr(d)}">${d.getDate()}</button>`;
+  }
+
+  function renderCalendars() {
+    renderCalendar('calLeft',dpLeftMonth); renderCalendar('calRight',dpRightMonth);
+    const p=document.getElementById('dpPrev'), n=document.getElementById('dpNext');
+    if(p) p.onclick=e=>{e.stopPropagation();dpLeftMonth.setMonth(dpLeftMonth.getMonth()-1);dpRightMonth.setMonth(dpRightMonth.getMonth()-1);renderCalendars();};
+    if(n) n.onclick=e=>{e.stopPropagation();dpLeftMonth.setMonth(dpLeftMonth.getMonth()+1);dpRightMonth.setMonth(dpRightMonth.getMonth()+1);renderCalendars();};
+    document.querySelectorAll('.dp-day').forEach(b=>{
+      b.onclick=e=>{e.stopPropagation();const cl=new Date(b.dataset.date+'T00:00:00');
+        if(!dpTempStart||dpTempEnd){dpTempStart=cl;dpTempEnd=null;}else{if(cl<dpTempStart){dpTempEnd=dpTempStart;dpTempStart=cl;}else dpTempEnd=cl;}
+        document.querySelectorAll('.dp-preset').forEach(p=>p.classList.remove('active'));document.querySelector('[data-preset="custom"]').classList.add('active');renderCalendars();};
+    });
+  }
+
+  function initDatePicker() {
+    const btn=document.getElementById('datePickerBtn'),dd=document.getElementById('datePickerDropdown'),wr=document.getElementById('datePickerWrap');
+    btn.onclick=()=>{if(dd.classList.contains('open')){dd.classList.remove('open');}else{dpTempStart=null;dpTempEnd=null;dpLeftMonth=new Date(dpStartDate.getFullYear(),dpStartDate.getMonth(),1);dpRightMonth=new Date(dpLeftMonth);dpRightMonth.setMonth(dpRightMonth.getMonth()+1);renderCalendars();dd.classList.add('open');}};
+    document.addEventListener('click',e=>{if(!wr.contains(e.target))dd.classList.remove('open');});
+    document.querySelectorAll('.dp-preset').forEach(b=>{b.onclick=e=>{e.stopPropagation();const pr=b.dataset.preset;document.querySelectorAll('.dp-preset').forEach(p=>p.classList.remove('active'));b.classList.add('active');if(pr==='custom')return;const r=presetToRange(pr);dpTempStart=r.start;dpTempEnd=r.end;dpLeftMonth=new Date(r.start.getFullYear(),r.start.getMonth(),1);dpRightMonth=new Date(dpLeftMonth);dpRightMonth.setMonth(dpRightMonth.getMonth()+1);renderCalendars();};});
+    document.getElementById('dpCancel').onclick=e=>{e.stopPropagation();dd.classList.remove('open');};
+    document.getElementById('dpApply').onclick=e=>{e.stopPropagation();if(dpTempStart)dpStartDate=dpTempStart;if(dpTempEnd)dpEndDate=dpTempEnd;if(!dpTempEnd&&dpTempStart)dpEndDate=dpTempStart;dpTempStart=null;dpTempEnd=null;updateBtnLabel();dd.classList.remove('open');refreshData();};
+    updateBtnLabel();
+  }
+
+  // ========== FORMATTERS ==========
+  function formatDate(d) { return new Date(d).toLocaleDateString('pt-BR'); }
+  function formatCurrency(v) { return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v); }
+  function formatNumber(v,d=0) { if(v==null) return '-'; return new Intl.NumberFormat('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v); }
+  function formatPct(v) { if(v==null) return '-'; return formatNumber(v,2)+'%'; }
+
+  // ========== API ==========
+  async function metaFetch(url, retries=3) {
+    for(let i=0;i<retries;i++){
+      const r=await fetch(url), d=await r.json();
+      if(d.error){
+        if(d.error.code===32||d.error.code===4||(d.error.message&&d.error.message.includes('too many calls'))){
+          const w=Math.pow(2,i+1)*30;showError(`Rate limit. Retentando em ${w}s... (${i+1}/${retries})`);
+          await new Promise(r=>setTimeout(r,w*1000));continue;
+        }
+        throw new Error(`Meta API: ${d.error.message}`);
+      }
+      return d;
+    }
+    throw new Error('Rate limit persistente. Aguarde alguns minutos.');
+  }
+
+  async function metaFetchPaged(url, maxPages=20) {
+    let next = url;
+    let pages = 0;
+    const rows = [];
+    while (next && pages < maxPages) {
+      const d = await metaFetch(next);
+      if (Array.isArray(d.data)) rows.push(...d.data);
+      next = d?.paging?.next || null;
+      pages++;
+    }
+    return { data: rows };
+  }
+
+  const CF = JSON.stringify([{field:'campaign.name',operator:'CONTAIN',value:'Ambidestria CORE'}]);
+
+  async function fetchAccountInsights(dr) {
+    return metaFetch(`${API_BASE}/${ACCOUNT_ID}/insights?${new URLSearchParams({fields:'spend,impressions,clicks,reach,actions',action_breakdowns:'action_type',time_range:JSON.stringify(dr),time_increment:'1',filtering:CF,limit:'92',access_token:ACCESS_TOKEN})}`);
+  }
+  async function fetchAds() {
+    return metaFetchPaged(`${API_BASE}/${ACCOUNT_ID}/ads?${new URLSearchParams({fields:'id,name,status,creative{thumbnail_url,instagram_permalink_url}',filtering:CF,limit:'200',access_token:ACCESS_TOKEN})}`);
+  }
+
+  async function fetchLatestCreativesInsights() {
+    const today = new Date();
+    const since = new Date(today);
+    since.setDate(since.getDate() - (CREATIVES_LOOKBACK_DAYS - 1));
+    const dr = { since: toDateStr(since), until: toDateStr(today) };
+    const data = await metaFetchPaged(`${API_BASE}/${ACCOUNT_ID}/insights?${new URLSearchParams({fields:'spend,reach,impressions,clicks,actions,ad_name,ad_id,date_start',level:'ad',filtering:CF,time_range:JSON.stringify(dr),time_increment:'1',limit:'500',access_token:ACCESS_TOKEN})}`);
+    const list = data.data || [];
+    const latestDate = list.reduce((mx, it) => (it.date_start && (!mx || it.date_start > mx) ? it.date_start : mx), null);
+    return { latestDate, data: latestDate ? list.filter(it => it.date_start === latestDate) : [] };
+  }
+
+  // ========== DATA PROCESSING ==========
+  function extractActions(arr,type) { if(!Array.isArray(arr)) return 0; const a=arr.find(x=>x.action_type===type); return a?parseInt(a.value):0; }
+
+  function aggregateData(list) {
+    let t={spend:0,impressions:0,clicks:0,reach:0,leads:0,pageViews:0,daily:[]};
+    const dm={};
+    list.forEach(i=>{
+      const day=i.date_start; if(!day) return;
+      const leads=extractActions(i.actions,LEAD_EVENT), pv=extractActions(i.actions,'landing_page_view'), lc=extractActions(i.actions,'link_click');
+      t.spend+=parseFloat(i.spend||0); t.impressions+=parseInt(i.impressions||0);
+      t.clicks+=lc; t.reach+=parseInt(i.reach||0); t.leads+=leads; t.pageViews+=pv;
+      if(!dm[day]) dm[day]={date:day,spend:0,leads:0,pageViews:0,impressions:0,clicks:0};
+      dm[day].spend+=parseFloat(i.spend||0); dm[day].leads+=leads; dm[day].pageViews+=pv;
+      dm[day].impressions+=parseInt(i.impressions||0); dm[day].clicks+=lc;
+    });
+    t.daily=Object.values(dm).sort((a,b)=>new Date(a.date)-new Date(b.date));
+    t.frequency=t.reach>0?t.impressions/t.reach:0;
+    t.ctr=t.impressions>0?(t.clicks/t.impressions)*100:0;
+    t.cpm=t.impressions>0?(t.spend/t.impressions)*1000:0;
+    t.cpc=t.clicks>0?t.spend/t.clicks:0;
+    return t;
+  }
+
+  function canonicalCreativeKey(name) {
+    let n = (name || 'N/A').normalize('NFKC');
+    n = n.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+    n = n.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    n = n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    return n || 'n a';
+  }
+
+  function aggregateAdData(list,map) {
+    const m={};
+    list.forEach(i=>{
+      const id=i.ad_id;
+      const fallbackName=id && map[id] ? map[id].name : null;
+      const rawName=(i.ad_name||fallbackName||'N/A').replace(/\s+/g,' ').trim() || 'N/A';
+      const key=canonicalCreativeKey(rawName);
+      const results=extractActions(i.actions,LEAD_EVENT);
+      const pageViews=extractActions(i.actions,'landing_page_view');
+      if(!m[key]) m[key]={spend:0,reach:0,clicks:0,impressions:0,results:0,pageViews:0,name:rawName,creative:null};
+      m[key].spend+=parseFloat(i.spend||0); m[key].reach+=parseInt(i.reach||0);
+      m[key].clicks+=parseInt(i.clicks||0); m[key].impressions+=parseInt(i.impressions||0);
+      m[key].results+=results; m[key].pageViews+=pageViews;
+      if(id && map[id] && map[id].creative && !m[key].creative) m[key].creative=map[id].creative;
+    });
+    Object.keys(m).forEach(key=>{
+      const x=m[key];
+      x.ctr=x.impressions>0?(x.clicks/x.impressions)*100:0;
+      x.cpc=x.clicks>0?x.spend/x.clicks:0;
+      x.costPerResult=x.results>0?x.spend/x.results:null;
+    });
+    return m;
+  }
+
+  function buildCreativesCatalog(adsMap) {
+    const m = {};
+    Object.values(adsMap).forEach(a => {
+      const rawName = (a?.name || 'N/A').replace(/\s+/g, ' ').trim() || 'N/A';
+      const key = canonicalCreativeKey(rawName);
+      if (!m[key]) m[key] = { spend: 0, reach: 0, clicks: 0, impressions: 0, results: 0, pageViews: 0, name: rawName, creative: null, ctr: 0, cpc: 0, costPerResult: null };
+      if (a?.creative && !m[key].creative) m[key].creative = a.creative;
+    });
+    return m;
+  }
+
+  function mergeCreativesWithCatalog(deliveryMap, catalogMap) {
+    const merged = {};
+    Object.keys(catalogMap).forEach(key => {
+      merged[key] = { ...catalogMap[key] };
+    });
+    Object.keys(deliveryMap).forEach(key => {
+      const d = deliveryMap[key];
+      if (!merged[key]) merged[key] = { spend: 0, reach: 0, clicks: 0, impressions: 0, results: 0, pageViews: 0, name: d.name || 'N/A', creative: null, ctr: 0, cpc: 0, costPerResult: null };
+      merged[key].spend += parseFloat(d.spend || 0);
+      merged[key].reach += parseInt(d.reach || 0);
+      merged[key].clicks += parseInt(d.clicks || 0);
+      merged[key].impressions += parseInt(d.impressions || 0);
+      merged[key].results += parseInt(d.results || 0);
+      merged[key].pageViews += parseInt(d.pageViews || 0);
+      if (d.name && (merged[key].name === 'N/A' || merged[key].name.length < d.name.length)) merged[key].name = d.name;
+      if (d.creative && !merged[key].creative) merged[key].creative = d.creative;
+    });
+    Object.keys(merged).forEach(key => {
+      const x = merged[key];
+      x.ctr = x.impressions > 0 ? (x.clicks / x.impressions) * 100 : 0;
+      x.cpc = x.clicks > 0 ? x.spend / x.clicks : 0;
+      x.costPerResult = x.results > 0 ? x.spend / x.results : null;
+    });
+    return merged;
+  }
+
+  function consolidateCreatives(rows) {
+    const m = {};
+    rows.forEach(a => {
+      const key = canonicalCreativeKey(a.name);
+      if (!m[key]) m[key] = { spend: 0, reach: 0, clicks: 0, impressions: 0, results: 0, pageViews: 0, name: a.name || 'N/A', creative: null };
+      m[key].spend += parseFloat(a.spend || 0);
+      m[key].reach += parseInt(a.reach || 0);
+      m[key].clicks += parseInt(a.clicks || 0);
+      m[key].impressions += parseInt(a.impressions || 0);
+      m[key].results += parseInt(a.results || 0);
+      m[key].pageViews += parseInt(a.pageViews || 0);
+      if (a.creative?.instagram_permalink_url && !m[key].creative) m[key].creative = a.creative;
+    });
+    Object.keys(m).forEach(key => {
+      const x = m[key];
+      x.ctr = x.impressions > 0 ? (x.clicks / x.impressions) * 100 : 0;
+      x.cpc = x.clicks > 0 ? x.spend / x.clicks : 0;
+      x.costPerResult = x.results > 0 ? x.spend / x.results : null;
+    });
+    return Object.values(m);
+  }
+
+  function getCreativeSortValue(item, key) {
+    if (key === 'results') return item.results || 0;
+    if (key === 'spend') return item.spend || 0;
+    if (key === 'costPerResult') return item.results > 0 ? (item.costPerResult || 0) : null;
+    if (key === 'clicks') return item.clicks || 0;
+    if (key === 'pageViews') return item.pageViews || 0;
+    if (key === 'ctr') return item.impressions > 0 ? (item.ctr || 0) : null;
+    return item.spend || 0;
+  }
+
+  function sortCreativesRows(rows) {
+    const sorted = [...rows];
+    sorted.sort((a, b) => {
+      const av = getCreativeSortValue(a, creativesSort.key);
+      const bv = getCreativeSortValue(b, creativesSort.key);
+      if (av == null && bv == null) return (a.name || '').localeCompare(b.name || '', 'pt-BR');
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (av === bv) return (a.name || '').localeCompare(b.name || '', 'pt-BR');
+      return creativesSort.dir === 'desc' ? bv - av : av - bv;
+    });
+    return sorted;
+  }
+
+  function updateCreativesSortHeader() {
+    document.querySelectorAll('#creativesHead th.sort-th').forEach(th => {
+      const active = th.dataset.sort === creativesSort.key;
+      th.classList.toggle('active', active);
+      const ind = th.querySelector('.sort-indicator');
+      if (ind) ind.textContent = active ? (creativesSort.dir === 'desc' ? '↓' : '↑') : '↕';
+    });
+  }
+
+  function initCreativesSorting() {
+    document.querySelectorAll('#creativesHead th.sort-th').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (creativesSort.key === key) creativesSort.dir = creativesSort.dir === 'desc' ? 'asc' : 'desc';
+        else { creativesSort.key = key; creativesSort.dir = 'desc'; }
+        updateCreativesSortHeader();
+        renderCreatives(creativesCache, creativesLatestDate);
+      });
+    });
+    updateCreativesSortHeader();
+  }
+
+  // ========== RENDER ==========
+  function renderHero(d) {
+    const cpl=d.leads>0?d.spend/d.leads:0;
+    document.getElementById('metricResults').textContent = formatNumber(d.leads);
+    document.getElementById('metricCPL').textContent = formatCurrency(cpl);
+    document.getElementById('metricSpend').textContent = formatCurrency(d.spend);
+    document.getElementById('metricCTR').textContent = formatPct(d.ctr);
+  }
+
+  function renderFunnel(d) {
+    const cpl=d.leads>0?d.spend/d.leads:0;
+    const loadRate=d.clicks>0?(d.pageViews/d.clicks)*100:0;
+    const convRate=d.pageViews>0?(d.leads/d.pageViews)*100:0;
+
+    document.getElementById('funnelImpressions').textContent = formatNumber(d.impressions);
+    document.getElementById('funnelClicks').textContent = formatNumber(d.clicks);
+    document.getElementById('funnelPageViews').textContent = formatNumber(d.pageViews);
+    document.getElementById('funnelResults').textContent = formatNumber(d.leads);
+
+    document.getElementById('funnelCTR').textContent = formatPct(d.ctr);
+    document.getElementById('funnelLoadRate').textContent = formatPct(loadRate);
+    document.getElementById('funnelConversion').textContent = formatPct(convRate);
+
+    document.getElementById('funnelReach').textContent = formatNumber(d.reach);
+    document.getElementById('funnelFrequency').textContent = formatNumber(d.frequency,2);
+    document.getElementById('funnelCPM').textContent = formatCurrency(d.cpm);
+    document.getElementById('funnelCPC').textContent = formatCurrency(d.cpc);
+    document.getElementById('funnelCostPerLead').textContent = formatCurrency(cpl);
+  }
+
+  function renderChart(daily) {
+    const ctx = document.getElementById('dailyChart').getContext('2d');
+    if(dailyChart) dailyChart.destroy();
+    dailyChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: daily.map(d=>formatDate(d.date)),
+        datasets: [{
+          label: 'Leads',
+          data: daily.map(d=>d.leads),
+          backgroundColor: 'rgba(168,255,0,0.5)',
+          borderColor: '#a8ff00',
+          borderWidth: 2, borderRadius: 4,
+          yAxisID: 'y', order: 2,
+        },{
+          label: 'CPL (R$)',
+          data: daily.map(d=>d.leads>0?d.spend/d.leads:0),
+          borderColor: '#4d94ff',
+          backgroundColor: 'transparent',
+          borderWidth: 2, type: 'line',
+          yAxisID: 'y1', order: 1, tension: 0.3,
+          pointBackgroundColor: '#4d94ff', pointRadius: 4,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#888', font: { size: 11 } } } },
+        scales: {
+          y: { position: 'left', ticks: { color: '#666' }, grid: { color: '#1a1a1a' }, title: { display: true, text: 'Leads', color: '#888' } },
+          y1: { position: 'right', ticks: { color: '#666', callback: v=>'R$ '+formatNumber(v,0) }, grid: { drawOnChartArea: false }, title: { display: true, text: 'CPL', color: '#888' } },
+          x: { ticks: { color: '#666' }, grid: { color: '#1a1a1a' } },
+        },
+      },
+    });
+  }
+
+  function renderCreatives(rows, latestDate) {
+    const tb = document.getElementById('creativesBody');
+    const title = document.getElementById('creativesSectionTitle');
+    const hoje = new Date().toLocaleDateString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric'});
+    title.textContent = `Performance por Criativo (data máxima: ${hoje})`;
+    tb.innerHTML = '';
+    const ads = sortCreativesRows(rows || []);
+    if(!ads.length) { tb.innerHTML='<tr><td colspan="8" style="text-align:center;padding:2rem;color:#666">Sem criativos na data máxima</td></tr>'; return; }
+    ads.forEach(a=>{
+      const link=typeof a.creative?.instagram_permalink_url === 'string' && a.creative.instagram_permalink_url.startsWith('https://') ? a.creative.instagram_permalink_url : '';
+      const name=a.name||'N/A';
+      const ctrCls = a.ctr >= 2 ? 'val-good' : a.ctr >= 1 ? 'val-warn' : 'val-bad';
+      const r=document.createElement('tr');
+      const nameCell=document.createElement('td');
+      nameCell.className='creative-name';
+      nameCell.style.paddingLeft='1.5rem';
+      nameCell.title=name;
+      nameCell.textContent=name;
+      const resultsCell=document.createElement('td'); resultsCell.textContent=formatNumber(a.results);
+      const spendCell=document.createElement('td'); spendCell.textContent=formatCurrency(a.spend);
+      const cprCell=document.createElement('td'); cprCell.textContent=a.costPerResult==null?'-':formatCurrency(a.costPerResult);
+      const clickCell=document.createElement('td'); clickCell.textContent=formatNumber(a.clicks);
+      const pvCell=document.createElement('td'); pvCell.textContent=formatNumber(a.pageViews);
+      const ctrCell=document.createElement('td'); ctrCell.className=ctrCls; ctrCell.textContent=formatPct(a.ctr);
+      const linkCell=document.createElement('td');
+      if(link){
+        const aEl=document.createElement('a');
+        aEl.href=link;
+        aEl.target='_blank';
+        aEl.rel='noopener noreferrer';
+        aEl.className='creative-link';
+        aEl.textContent='Abrir ↗';
+        linkCell.appendChild(aEl);
+      } else {
+        linkCell.textContent='-';
+      }
+      r.append(nameCell, resultsCell, spendCell, cprCell, clickCell, pvCell, ctrCell, linkCell);
+      tb.appendChild(r);
+    });
+  }
+
+  // ========== ERROR / REFRESH ==========
+  function showError(m) { const e=document.getElementById('errorAlert'); e.textContent='⚠ '+m; e.style.display='block'; }
+  function hideError() { document.getElementById('errorAlert').style.display='none'; }
+
+  async function refreshData() {
+    try {
+      hideError();
+      document.getElementById('refreshBtn').classList.add('loading');
+      const dr = getDateRange();
+      const ins = await fetchAccountInsights(dr);
+      const creativesPack = await fetchLatestCreativesInsights();
+      const adsD = await fetchAds();
+      if(!ins.data||!Array.isArray(ins.data)) throw new Error('Resposta inválida');
+      const agg = aggregateData(ins.data);
+      const adsMap = {}; if(adsD.data) adsD.data.forEach(a=>adsMap[a.id]=a);
+      const creativesCatalog = buildCreativesCatalog(adsMap);
+      const latestDelivery = aggregateAdData(creativesPack.data||[], adsMap);
+      const adm = mergeCreativesWithCatalog(latestDelivery, creativesCatalog);
+      creativesCache = consolidateCreatives(Object.values(adm));
+      creativesLatestDate = creativesPack.latestDate;
+      renderHero(agg); renderFunnel(agg); renderChart(agg.daily); renderCreatives(creativesCache, creativesLatestDate);
+      document.getElementById('updateTime').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`;
+    } catch(e) { console.error(e); showError('Erro: '+e.message); }
+    finally { document.getElementById('refreshBtn').classList.remove('loading'); }
+  }
+
+  // ========== INIT ==========
+  document.getElementById('refreshBtn').addEventListener('click', refreshData);
+  initDatePicker();
+  initCreativesSorting();
+  setInterval(refreshData, REFRESH_INTERVAL);
+  window.addEventListener('load', refreshData);
+</script>
+</body>
+</html>
